@@ -910,6 +910,14 @@ end, nil
     local uiSource = nextUISource()
     assert(type(uiSource) == "string" and #uiSource > 1000, "NextUI source missing")
 
+    -- The source is ~250 KB and is only read once. Drop the global copy as
+    -- soon as we own it so the loader does not hold it for the whole session.
+    pcall(function()
+        local env = type(getgenv) == "function" and getgenv() or _G
+        if type(env) == "table" then rawset(env, "__SocietyNextUISource", nil) end
+        rawset(_G, "__SocietyNextUISource", nil)
+    end)
+
     -- Madium's gethui() resolves to CoreGui. Roblox now requires the Plugin
     -- capability to read properties of CoreGui descendants, so NextUI's own
     -- searchBox.Text / Gui.Parent reads die with "lacking capability Plugin".
@@ -7763,20 +7771,20 @@ if ENV.__SocietyLoader then
 end
 
 local function guiParent()
-    local ok, hui = pcall(function()
-        return type(gethui) == "function" and gethui() or nil
-    end)
-    if ok and hui then
-        return hui
-    end
     local player = Players.LocalPlayer
     if player then
-        local ok2, pg = pcall(function()
+        local ok, pg = pcall(function()
             return player:WaitForChild("PlayerGui", 10)
         end)
-        if ok2 and pg then
+        if ok and pg then
             return pg
         end
+    end
+    local okHui, hui = pcall(function()
+        return type(gethui) == "function" and gethui() or nil
+    end)
+    if okHui and hui then
+        return hui
     end
     return nil
 end
@@ -7944,7 +7952,7 @@ end
 
 task.spawn(function()
     setStatus("checking environment...", 0.12)
-    task.wait(0.25)
+    task.wait(0.05)
 
     if game.GameId ~= 10772655994 then
         fail("wrong game - Outside required", "join the Outside game first")
@@ -7962,12 +7970,12 @@ task.spawn(function()
             source = body
         else
             setStatus("remote unavailable - using embedded", 0.36)
-            task.wait(0.45)
+            task.wait(0.1)
         end
     end
 
     setStatus("compiling module...", 0.58)
-    task.wait(0.2)
+    task.wait(0.05)
 
     local chunk, err = loadstring(source, "@SocietyOutside")
     if not chunk then
@@ -7976,7 +7984,7 @@ task.spawn(function()
     end
 
     setStatus("injecting...", 0.82)
-    task.wait(0.2)
+    task.wait(0.05)
 
     if NEXTUI_SOURCE ~= "" then
         setNextUISource(NEXTUI_SOURCE)
@@ -7999,12 +8007,6 @@ task.spawn(function()
         task.wait(0.1)
     end
 
-    if NEXTUI_SOURCE ~= "" then
-        task.delay(120, function()
-            setNextUISource(nil)
-        end)
-    end
-
     local hub = ENV.__NoicOutside
     if type(hub) == "table" and hub.Ready then
         setStatus("ready - right shift for menu", 1)
@@ -8012,6 +8014,6 @@ task.spawn(function()
         setStatus("injected - check console if no menu", 1)
     end
 
-    task.wait(0.5)
+    task.wait(0.15)
     splash:Destroy()
 end)
