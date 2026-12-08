@@ -909,6 +909,15 @@ end, nil
 
     local uiSource = nextUISource()
     assert(type(uiSource) == "string" and #uiSource > 1000, "NextUI source missing")
+
+    -- Madium's gethui() resolves to CoreGui. Roblox now requires the Plugin
+    -- capability to read properties of CoreGui descendants, so NextUI's own
+    -- searchBox.Text / Gui.Parent reads die with "lacking capability Plugin".
+    -- NextUI only needs a visible parent; pin it to PlayerGui.
+    uiSource = "local gethui = function() return game:GetService('Players').LocalPlayer:WaitForChild('PlayerGui') end\n"
+        .. "local syn = nil\n"
+        .. uiSource
+
     local uiChunk, uiCompileError = loadstring(uiSource, "@SocietyNextUI")
     assert(uiChunk, "NextUI compile failed: " .. tostring(uiCompileError))
     local NextUI = uiChunk()
